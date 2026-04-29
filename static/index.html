@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MistralSAE</title>
+  <style>
+    :root {
+      --bg: #000;
+      --fg: #fff;
+      --muted: #bdbdbd;
+      --line: #2b2b2b;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: "Inter", "Arial", sans-serif;
+    }
+
+    .app {
+      max-width: 980px;
+      margin: 0 auto;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    .btn {
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--fg);
+      border-radius: 0;
+      padding: 8px 11px;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    input[type="number"],
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--fg);
+      border: 1px solid var(--line);
+      border-radius: 0;
+      padding: 9px 10px;
+      outline: none;
+      font-size: 14px;
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: #fff;
+      margin-top: 2px;
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 38px;
+      padding: 0 10px;
+      border: 1px solid var(--line);
+      font-size: 12px;
+      color: var(--muted);
+      text-transform: uppercase;
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    .chat {
+      flex: 1;
+      min-height: 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .row {
+      display: flex;
+      width: 100%;
+    }
+
+    .row.user { justify-content: flex-end; }
+    .row.assistant { justify-content: flex-start; }
+    .row.system { justify-content: center; }
+
+    .bubble {
+      max-width: min(840px, 95%);
+      padding: 9px 10px;
+      line-height: 1.45;
+      font-size: 14px;
+      white-space: pre-wrap;
+      font-family: "Consolas", "Courier New", monospace;
+      border: 1px solid var(--line);
+    }
+
+    .bubble.user {
+      background: #fff;
+      color: #000;
+      border-color: #fff;
+      font-weight: 700;
+    }
+
+    .bubble.assistant {
+      background: #000;
+      color: #fff;
+    }
+
+    .bubble.system {
+      font-size: 12px;
+      color: var(--muted);
+      width: 100%;
+      text-align: center;
+    }
+
+    .bubble pre {
+      margin: 8px 0;
+      padding: 8px;
+      border: 1px solid var(--line);
+      overflow: auto;
+    }
+
+    .bubble code {
+      border: 1px solid var(--line);
+      padding: 1px 4px;
+    }
+
+    .composer {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+
+    textarea {
+      min-height: 54px;
+      max-height: 180px;
+      resize: none;
+    }
+
+    .footnote {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: "Consolas", "Courier New", monospace;
+    }
+
+    @media (max-width: 900px) {
+      .controls {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="title-wrap">
+        <div class="title">Mistral SAE</div>
+        <div id="statusText" class="status">Connecting...</div>
+      </div>
+      <button id="clearBtn" class="btn" type="button">Clear</button>
+    </header>
+
+    <section class="controls">
+      <div class="field">
+        <label for="featureId">Feature ID</label>
+        <input id="featureId" type="number" min="0" step="1" value="0" />
+      </div>
+
+      <div class="field">
+        <label for="uNum">Steering (u)</label>
+        <input id="uNum" type="number" min="-10" max="10" step="0.1" value="5" />
+      </div>
+
+      <div class="field">
+        <label for="uSlider">Steering Slider</label>
+        <input id="uSlider" type="range" min="-10" max="10" step="0.1" value="5" />
+      </div>
+
+      <label class="toggle">
+        <input id="applyAll" type="checkbox" checked />
+        all tokens
+      </label>
+    </section>
+
+    <section id="chat" class="chat"></section>
+
+    <section>
+      <div class="composer">
+        <textarea id="prompt" placeholder="Write your prompt..."></textarea>
+        <button id="sendBtn" class="btn" type="button">Send</button>
+      </div>
+      <div class="footnote">Enter to send, Shift+Enter for a newline.</div>
+    </section>
+  </div>
+
+  <script>
+    const chatEl = document.getElementById("chat");
+    const promptEl = document.getElementById("prompt");
+    const sendBtn = document.getElementById("sendBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusText = document.getElementById("statusText");
+    const featureIdEl = document.getElementById("featureId");
+    const uNumEl = document.getElementById("uNum");
+    const uSliderEl = document.getElementById("uSlider");
+    const applyAllEl = document.getElementById("applyAll");
+
+    let ws = null;
+    let reconnectTimer = null;
+    let activeAssistantBubble = null;
+    let busy = false;
+
+    function setBusy(v) {
+      busy = v;
+      sendBtn.disabled = v;
+      promptEl.disabled = v;
+      featureIdEl.disabled = v;
+      uNumEl.disabled = v;
+      uSliderEl.disabled = v;
+      applyAllEl.disabled = v;
+      sendBtn.textContent = v ? "Streaming" : "Send";
+    }
+
+    function syncU(source) {
+      const n = Number(source.value || 0);
+      const c = Math.max(-10, Math.min(10, n));
+      uNumEl.value = String(c);
+      uSliderEl.value = String(c);
+    }
+    uNumEl.addEventListener("input", () => syncU(uNumEl));
+    uSliderEl.addEventListener("input", () => syncU(uSliderEl));
+    syncU(uNumEl);
+
+    function escapeHtml(s) {
+      return s.replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;")
+              .replace(/"/g, "&quot;")
+              .replace(/'/g, "&#39;");
+    }
+
+    function renderMarkdown(md) {
+      let s = escapeHtml(md);
+      const blocks = [];
+      s = s.replace(/```([\s\S]*?)```/g, (_, code) => {
+        const i = blocks.length;
+        blocks.push(`<pre><code>${code}</code></pre>`);
+        return `@@B${i}@@`;
+      });
+      s = s.replace(/`([^`]+)`/g, (_, code) => `<code>${code}</code>`);
+      s = s.replace(/\*\*([^*]+)\*\*/g, (_, t) => `<strong>${t}</strong>`);
+      s = s.replace(/\n/g, "<br>");
+      s = s.replace(/@@B(\d+)@@/g, (_, i) => blocks[Number(i)]);
+      return s;
+    }
+
+    function addMessage(kind, text, markdown = false) {
+      const row = document.createElement("div");
+      row.className = `row ${kind}`;
+      const bubble = document.createElement("div");
+      bubble.className = `bubble ${kind}`;
+      if (markdown) bubble.innerHTML = renderMarkdown(text);
+      else bubble.textContent = text;
+      row.appendChild(bubble);
+      chatEl.appendChild(row);
+      chatEl.scrollTop = chatEl.scrollHeight;
+      return bubble;
+    }
+
+    function clearChat() {
+      chatEl.innerHTML = "";
+      activeAssistantBubble = null;
+      addMessage("system", "Chat cleared.");
+    }
+    clearBtn.addEventListener("click", clearChat);
+
+    function wsUrl() {
+      const scheme = location.protocol === "https:" ? "wss" : "ws";
+      return `${scheme}://${location.host}/ws`;
+    }
+
+    function connect() {
+      statusText.textContent = "Connecting...";
+      ws = new WebSocket(wsUrl());
+
+      ws.onopen = () => {
+        statusText.textContent = "Connected.";
+      };
+
+      ws.onmessage = (event) => {
+        const msg = JSON.parse(event.data);
+
+        if (msg.type === "meta") {
+          const defaultFeature = Number(msg.default_feature_id ?? 0);
+          featureIdEl.value = String(defaultFeature);
+          return;
+        }
+
+        if (msg.type === "set") {
+          if (!activeAssistantBubble) {
+            activeAssistantBubble = addMessage("assistant", "", true);
+          }
+          activeAssistantBubble.innerHTML = renderMarkdown(msg.text || "");
+          chatEl.scrollTop = chatEl.scrollHeight;
+          return;
+        }
+
+        if (msg.type === "done") {
+          activeAssistantBubble = null;
+          setBusy(false);
+          return;
+        }
+
+        if (msg.type === "error") {
+          addMessage("system", `Error: ${msg.message ?? "Unknown error."}`);
+          activeAssistantBubble = null;
+          setBusy(false);
+        }
+      };
+
+      ws.onclose = () => {
+        statusText.textContent = "Disconnected. Reconnecting...";
+        if (reconnectTimer) clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connect, 1200);
+      };
+
+      ws.onerror = () => {
+        statusText.textContent = "Connection error.";
+      };
+    }
+
+    function sendPrompt() {
+      if (busy) return;
+      const text = promptEl.value.trim();
+      if (!text) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        addMessage("system", "Not connected.");
+        return;
+      }
+
+      const featureId = Math.max(0, Number(featureIdEl.value || 0));
+      const payload = {
+        text,
+        feature_id: featureId,
+        u: Number(uNumEl.value),
+        apply_all_tokens: Boolean(applyAllEl.checked),
+      };
+
+      addMessage("user", text, false);
+      promptEl.value = "";
+      activeAssistantBubble = null;
+      setBusy(true);
+      ws.send(JSON.stringify(payload));
+    }
+
+    sendBtn.addEventListener("click", sendPrompt);
+    promptEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendPrompt();
+      }
+    });
+
+    addMessage("system", "Ready.");
+    connect();
+  </script>
+</body>
+</html>

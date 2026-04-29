@@ -1,0 +1,91 @@
+name: Workflow
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-tests-3-10:
+    runs-on: windows-latest
+    env:
+      MSAE_CONFIG_PATH: ${{ github.workspace }}/msae-config.toml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.10
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --locked --extra cpu
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s test/000_unit -p "test_*.py" -v
+
+  unit-tests-3-11:
+    runs-on: windows-latest
+    env:
+      MSAE_CONFIG_PATH: ${{ github.workspace }}/msae-config.toml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --locked --extra cpu
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s test/000_unit -p "test_*.py" -v
+
+  unit-tests-3-12:
+    runs-on: windows-latest
+    env:
+      MSAE_CONFIG_PATH: ${{ github.workspace }}/msae-config.toml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --locked --extra cpu
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s test/000_unit -p "test_*.py" -v
+
+  unit-tests-3-13:
+    runs-on: windows-latest
+    env:
+      MSAE_CONFIG_PATH: ${{ github.workspace }}/msae-config.toml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --locked --extra cpu
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s test/000_unit -p "test_*.py" -v
+
+  unit-tests-3-14:
+    runs-on: windows-latest
+    env:
+      MSAE_CONFIG_PATH: ${{ github.workspace }}/msae-config.toml
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+      - name: Install dependencies
+        run: uv sync --locked --extra cpu
+      - name: Run unit tests
+        run: uv run python -m unittest discover -s test/000_unit -p "test_*.py" -v
