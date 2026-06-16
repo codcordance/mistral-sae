@@ -74,8 +74,18 @@ class TextDataConfig(_ConfigModel):
     P_PDBOOKS: float = Field(0.97, description="Probability of selecting the PDBooks dataset.")
     P_CLAIRE: float = Field(0.01, description="Probability of selecting the Claire dataset.")
     P_TULU: float = Field(0.02, description="Probability of selecting the Tulu dataset.")
+    P_FINEWEB: float = Field(0.0, description="Probability of selecting the FineWeb (English web text) dataset.")
+    P_ULTRACHAT: float = Field(
+            0.0,
+            description="Probability of selecting the UltraChat-200k (English instruct) dataset.",
+            )
     CHUNK_LEN_PDBOOKS: int = Field(2048)
     CHUNK_LEN_CLAIRE: int = Field(2048)
+    CHUNK_LEN_FINEWEB: int = Field(2048)
+    STREAM_SHUFFLE_BUFFER: int = Field(
+            10000,
+            description="Shuffle buffer size used for streaming datasets (e.g. FineWeb).",
+            )
 
 
 class LanguageModelConfig(_ConfigModel):

@@ -8,6 +8,18 @@
 # (see `mistralsae config create` for the full annotated file). Requires: uv sync --extra <cuXXX> --extra minimax
 # and a `transformers` build that ships the MiniMaxM3Sparse* architecture.
 
+[textdata]
+# English-heavy mix for the "pushed" MiniMax run: FineWeb web text (streamed) + UltraChat/Tulu instruct.
+# Probabilities need not sum to 1 (the dataset manager normalizes them). Set the French corpora to 0 to
+# disable them. Only datasets with probability > 0 are loaded.
+P_PDBOOKS = 0.0
+P_CLAIRE = 0.0
+P_TULU = 0.05
+P_FINEWEB = 0.90
+P_ULTRACHAT = 0.05
+CHUNK_LEN_FINEWEB = 2048
+STREAM_SHUFFLE_BUFFER = 10000
+
 [llm]
 model_id = "MiniMaxAI/MiniMax-M3"
 model_family = "minimax"          # hooked residual-stream extraction on a stock HF causal LM

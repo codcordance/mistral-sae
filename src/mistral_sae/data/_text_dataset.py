@@ -24,6 +24,9 @@ class TextDataset(abc.ABC):
     loaded: bool
     path: str
     split: str
+    name: str | None
+    streaming: bool
+    buffer_size: int | None
     dataset: Dataset
     prob: Probability
     # NB: this class yields model-agnostic ``Conversation`` objects (lists of message dicts).
@@ -36,7 +39,16 @@ class TextDataset(abc.ABC):
         return super().__new__(cls)
 
     @validate_call
-    def __init__(self, path: str, split: str, prob: Probability):
+    def __init__(
+            self,
+            path: str,
+            split: str,
+            prob: Probability,
+            *,
+            name: str | None = None,
+            streaming: bool = False,
+            buffer_size: int | None = None,
+            ):
         """
         Initializes the dataset object.
 
@@ -44,12 +56,27 @@ class TextDataset(abc.ABC):
             path: The path to the dataset, as recognized by huggingface datasets.load_dataset.
             split: The name of the dataset split to use (e.g., "train", "test").
             prob: Probability for the dataset manager to pick an entry from this dataset.
+            name: Optional HF dataset config name (e.g. "sample-10BT" for FineWeb).
+            streaming: Stream the dataset instead of downloading it fully (for very large corpora).
+            buffer_size: Shuffle buffer size when streaming; defaults to CONFIG.textdata.STREAM_SHUFFLE_BUFFER.
         """
         self.loaded = False
         self.path = path
         self.split = split
         self.prob = prob
-        logger.info("Instantiated text dataset: path=%s, split=%s, prob=%s", self.path, self.split, self.prob)
+        self.name = name
+        self.streaming = streaming
+        self.buffer_size = buffer_size
+        logger.info(
+                "Instantiated text dataset: path=%s, name=%s, split=%s, prob=%s, streaming=%s",
+                self.path, self.name, self.split, self.prob, self.streaming,
+                )
+
+    def _shuffle(self, dataset, seed: int):
+        if self.streaming:
+            buffer_size = self.buffer_size if self.buffer_size is not None else CONFIG.textdata.STREAM_SHUFFLE_BUFFER
+            return dataset.shuffle(seed=seed, buffer_size=buffer_size)
+        return dataset.shuffle(seed=seed)
 
     def load(self) -> Iterator[Conversation]:
         """
@@ -57,9 +84,14 @@ class TextDataset(abc.ABC):
 
         Returns:
             An iterator over the dataset, yielding `Conversation` objects."""
-        self.dataset = load_dataset(self.path, split=self.split).shuffle(seed=CONFIG.textdata.shuffle_seed)
+        load_kwargs = {"split": self.split}
+        if self.name is not None:
+            load_kwargs["name"] = self.name
+        if self.streaming:
+            load_kwargs["streaming"] = True
+        self.dataset = self._shuffle(load_dataset(self.path, **load_kwargs), CONFIG.textdata.shuffle_seed)
         self.loaded = True
-        logger.info("Loaded text dataset: path=%s, split=%s", self.path, self.split)
+        logger.info("Loaded text dataset: path=%s, split=%s, streaming=%s", self.path, self.split, self.streaming)
         return iter(self)
 
     def reload(self) -> Iterator[Conversation]:
@@ -71,7 +103,7 @@ class TextDataset(abc.ABC):
         if not self.loaded:
             raise NotLoadedError()
 
-        self.dataset = self.dataset.shuffle(seed=CONFIG.textdata.reload_shuffle_seed)
+        self.dataset = self._shuffle(self.dataset, CONFIG.textdata.reload_shuffle_seed)
         logger.info("Reloaded text dataset: path=%s, split=%s", self.path, self.split)
         return iter(self)
 

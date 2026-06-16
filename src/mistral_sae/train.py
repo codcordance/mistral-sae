@@ -9,8 +9,8 @@ from __future__ import annotations
 from typing_extensions import Any
 
 from mistral_sae.common import resolve_config_path
-from mistral_sae.config import CONFIG, load_toml
-from mistral_sae.data import ActivationDataset, DS_Claire, DS_PDBooks, DS_Tulu, TextDatasetsManager
+from mistral_sae.config import load_toml
+from mistral_sae.data import ActivationDataset, TextDatasetsManager, build_text_datasets
 from mistral_sae.lm import build_model_for_sae
 from mistral_sae.sae import SAETrainer
 
@@ -18,10 +18,7 @@ from mistral_sae.sae import SAETrainer
 def run_training(*, reporter: Any | None = None) -> None:
     load_toml(resolve_config_path())
     model = build_model_for_sae()
-    ds_pdbooks = DS_PDBooks()
-    ds_claire = DS_Claire()
-    ds_tulu = DS_Tulu()
-    td_manager = TextDatasetsManager([ds_pdbooks, ds_claire, ds_tulu])
+    td_manager = TextDatasetsManager(build_text_datasets())
     ds_act = ActivationDataset(td_manager=td_manager, model=model)
     trainer = SAETrainer(ds_act, reporter=reporter)
     trainer.load()
