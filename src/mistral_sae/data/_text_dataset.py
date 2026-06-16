@@ -6,11 +6,10 @@ import abc
 
 from datasets import Dataset, load_dataset
 from mistral_common.protocol.instruct.messages import ChatMessageType
-from mistral_common.protocol.instruct.request import ChatCompletionRequest
 from pydantic import validate_call
 from typing_extensions import Iterator, List
 
-from mistral_sae.common import NotLoadedError, Probability
+from mistral_sae.common import Conversation, NotLoadedError, Probability
 from mistral_sae.config import CONFIG
 from mistral_sae.logging import logger
 
@@ -27,6 +26,9 @@ class TextDataset(abc.ABC):
     split: str
     dataset: Dataset
     prob: Probability
+    # NB: this class yields model-agnostic ``Conversation`` objects (lists of message dicts).
+    # Family-specific encoding (Mistral instruct template vs HF chat template) happens in the
+    # per-family batch tokenizer, not here.
 
     def __new__(cls, *args, **kwargs):
         if cls == TextDataset:
@@ -49,18 +51,18 @@ class TextDataset(abc.ABC):
         self.prob = prob
         logger.info("Instantiated text dataset: path=%s, split=%s, prob=%s", self.path, self.split, self.prob)
 
-    def load(self) -> Iterator[ChatCompletionRequest]:
+    def load(self) -> Iterator[Conversation]:
         """
         Loads the dataset from the specified path and split, shuffles it, and returns an iterator.
 
         Returns:
-            An iterator over the dataset, yielding `ChatCompletionRequest` objects."""
+            An iterator over the dataset, yielding `Conversation` objects."""
         self.dataset = load_dataset(self.path, split=self.split).shuffle(seed=CONFIG.textdata.shuffle_seed)
         self.loaded = True
         logger.info("Loaded text dataset: path=%s, split=%s", self.path, self.split)
         return iter(self)
 
-    def reload(self) -> Iterator[ChatCompletionRequest]:
+    def reload(self) -> Iterator[Conversation]:
         """
         Reloads and reshuffles the dataset.
 
@@ -90,26 +92,24 @@ class TextDataset(abc.ABC):
         """
         ...
 
-    def _parse_request(self, entry: dict) -> List[ChatCompletionRequest]:
-        return [
-            ChatCompletionRequest(messages=conv, continue_final_message=CONFIG.textdata.continue_final_message)
-            for conv in self.parse_entry(entry)
-            ]
+    def _parse_conversations(self, entry: dict) -> List[Conversation]:
+        return self.parse_entry(entry)
 
-    def __iter__(self) -> Iterator[ChatCompletionRequest]:
+    def __iter__(self) -> Iterator[Conversation]:
         """
-        Creates an iterator that yields chat completion requests one by one.
+        Creates an iterator that yields conversations one by one.
 
         This method processes one dataset entry at a time, making it memory-efficient
-        for large datasets. It parses an entry, gets a list of requests, and yields
-        each request individually before moving to the next entry.
+        for large datasets. It parses an entry, gets a list of conversations, and yields
+        each conversation individually before moving to the next entry. Turning a
+        conversation into token ids (instruct/chat template) is the tokenizer's job.
 
         Yields:
-            A `ChatCompletionRequest` object.
+            A `Conversation` (list of message dicts).
         """
         if not self.loaded:
-            raise "Dataset not loaded!"
+            raise NotLoadedError()
 
         for entry in self.dataset:
-            for request in self._parse_request(entry):
-                yield request
+            for conversation in self._parse_conversations(entry):
+                yield conversation

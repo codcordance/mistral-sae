@@ -7,7 +7,7 @@ from mistral_common.tokens.tokenizers.mistral import MistralTokenizer
 from torch import Tensor, tensor
 from typing_extensions import List
 
-from mistral_sae.common import NotLoadedError
+from mistral_sae.common import Conversation, NotLoadedError
 from mistral_sae.config import CONFIG
 from mistral_sae.logging import logger
 
@@ -43,24 +43,28 @@ class MistralBatchTokenizer:
         self.loaded = True
         logger.info("Loaded MistralBatchTokenizer for model_id=%s", self.model_id)
 
-    def _encode(self, req: ChatCompletionRequest) -> list[int]:
+    def _encode(self, conversation: Conversation) -> list[int]:
         if not self.loaded:
             raise NotLoadedError()
 
+        req = ChatCompletionRequest(
+                messages=conversation,
+                continue_final_message=CONFIG.textdata.continue_final_message,
+                )
         return self.tokenizer.encode_chat_completion(req).tokens
 
     def tokenize_batch_free(
             self,
-            batch: List[ChatCompletionRequest],
+            batch: List[Conversation],
             ) -> tuple[Tensor, Tensor]:
         """
-        Tokenizes a batch of chat completion requests, with free shape.
+        Tokenizes a batch of conversations, with free shape.
 
         Pads the tokenized sequences to the maximum length within the batch
         and creates attention masks. Padding is applied to the left.
 
         Args:
-            batch (List[ChatCompletionRequest]): A list of chat completion requests.
+            batch (List[Conversation]): A list of conversations.
 
         Returns:
             tuple[Tensor, Tensor]: A tuple containing input_ids and attention_mask tensors.
@@ -98,16 +102,16 @@ class MistralBatchTokenizer:
 
     def tokenize_batch_strict(
             self,
-            batch: List[ChatCompletionRequest],
+            batch: List[Conversation],
             ) -> tuple[Tensor, Tensor]:
         """
-        Tokenizes a batch of chat completion requests with a strict sequence length.
+        Tokenizes a batch of conversations with a strict sequence length.
 
         Sequences longer than ``CONFIG.llm.seq_token_len`` are truncated (keeping the oldest/first tokens),
         and shorter sequences are left-padded to exactly ``CONFIG.llm.seq_token_len``.
 
         Args:
-            batch (List[ChatCompletionRequest]): A list of chat completion requests.
+            batch (List[Conversation]): A list of conversations.
 
         Returns:
             tuple[Tensor, Tensor]: A tuple containing input_ids and attention_mask tensors.
@@ -144,7 +148,7 @@ class MistralBatchTokenizer:
 
     def tokenize_batch(
             self,
-            batch: List[ChatCompletionRequest],
+            batch: List[Conversation],
             ) -> tuple[Tensor, Tensor]:
         """
         Route to the right batch tokenization depending on if the model is compiled or not:

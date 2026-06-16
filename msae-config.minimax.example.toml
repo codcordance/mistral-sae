@@ -1,0 +1,49 @@
+# Example configuration for training an SAE on MiniMax-M3 across a multi-GPU node (e.g. 8x B200).
+#
+# Usage:
+#   MSAE_CONFIG_PATH=msae-config.minimax.example.toml mistralsae train
+# or copy/rename it to msae-config.toml.
+#
+# Only fields that differ from the defaults are set here; everything else falls back to defaults
+# (see `mistralsae config create` for the full annotated file). Requires: uv sync --extra <cuXXX> --extra minimax
+# and a `transformers` build that ships the MiniMaxM3Sparse* architecture.
+
+[llm]
+model_id = "MiniMaxAI/MiniMax-M3"
+model_family = "minimax"          # hooked residual-stream extraction on a stock HF causal LM
+trust_remote_code = true          # MiniMax ships a custom (remote) config class
+dtype = "bfloat16"
+device = "cuda"                   # cuda:0 holds the inputs / embeddings; shards spread from there
+
+# --- Multi-GPU sharding for the ~428B MoE (≈854 GB in BF16) -------------------------------------------
+# device_map="auto" splits the layer stack across all visible GPUs (pipeline-style). With ~1.5 TB of HBM
+# on 8x B200 the whole model fits; capping cpu to 0 GiB forbids CPU/disk offload so extraction stays on GPU.
+# Match the keys to your visible devices; 180 GiB leaves headroom under each 192 GB card.
+device_map = "auto"
+max_memory = { "0" = "180GiB", "1" = "180GiB", "2" = "180GiB", "3" = "180GiB", "4" = "180GiB", "5" = "180GiB", "6" = "180GiB", "7" = "180GiB", "cpu" = "0GiB" }
+
+# Stop the forward pass right after the SAE layer (skips the upper layers + LM head -> big FLOP saving).
+early_exit = true
+
+# Try the fast fused path; MiniMax's custom attention may reject it, in which case the loader silently
+# falls back to the model default. Use "eager" to force the reference path.
+attention_implementation = "sdpa"
+
+batch_size = 16                   # conversations per LLM forward
+seq_token_len = 256               # only used when the LLM is compiled (it is not, for this family)
+sae_layer = 30                    # capture the residual stream after 30 / 60 decoder layers
+
+[sae]
+device = "cuda"
+# MiniMax-M3 hidden size d_in = 6144. expansion x128 -> 786432 latents (~9.7B SAE params; fits one B200 with Adam).
+# Bump latent_multiplier (e.g. 256) for an even larger dictionary; it shards trivially across the spare GPUs.
+latent_multiplier = 128.0
+batch_size = 4096                 # SAE tokens per optimization step
+num_steps = 600000
+encoder_type = "dynamic"
+
+[compilation]
+# torch.compile is force-disabled for the minimax family (incompatible with device_map / custom MoE code),
+# but make the intent explicit here too.
+llm_compile_variant = "none"
+sae_compile_variant = "inductor_max_autotune"

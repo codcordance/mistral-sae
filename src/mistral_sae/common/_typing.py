@@ -6,14 +6,21 @@ from dataclasses import dataclass
 
 import torch
 from pydantic import Field
-from typing_extensions import Annotated, Literal, TypeAlias
+from typing_extensions import Annotated, Any, Dict, List, Literal, TypeAlias
 
 # Probability used for dataset sampling knobs.
 Probability = Annotated[float, Field(ge=0.0, le=1.0)]
 # Supported execution devices.
 Device = Literal["cuda", "cpu"]
 # Attention implementations validated in this project.
-SupportedAttentionImplementation = Literal["sdpa", "flash_attention_2"]
+# "eager" is needed for models (e.g. MiniMax) whose custom attention has no fused kernel path.
+SupportedAttentionImplementation = Literal["sdpa", "flash_attention_2", "eager"]
+# Language-model family selecting the LM/tokenizer stack used for activation extraction.
+SupportedModelFamily: TypeAlias = Literal["mistral", "minimax"]
+# Model-agnostic conversation: an ordered list of chat message dicts
+# (e.g. {"role": "user", "content": [{"type": "text", "text": ...}]}).
+# Each family's batch tokenizer is responsible for turning this into token ids.
+Conversation: TypeAlias = List[Dict[str, Any]]
 # Runtime context wrapper for inference execution.
 SupportedContextMode = Literal["no_grad", "inference_mode"]
 # torch.compile variants currently supported in benchmarks/model loading.

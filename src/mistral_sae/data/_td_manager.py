@@ -6,10 +6,9 @@ import functools
 import math
 import random
 
-from mistral_common.protocol.instruct.request import ChatCompletionRequest
 from typing_extensions import Iterator, List
 
-from mistral_sae.common import NotLoadedError
+from mistral_sae.common import Conversation, NotLoadedError
 from ._text_dataset import TextDataset
 
 
@@ -25,7 +24,7 @@ class TextDatasetsManager:
     cum_prob: float
     probs: List[float]
     loaded: bool
-    iters: List[Iterator[ChatCompletionRequest]]
+    iters: List[Iterator[Conversation]]
 
     def __init__(self, datasets: List[TextDataset]):
         """
@@ -77,9 +76,9 @@ class TextDatasetsManager:
 
         return counts
 
-    def sample_batch(self, batch_size: int) -> List[ChatCompletionRequest]:
+    def sample_batch(self, batch_size: int) -> List[Conversation]:
         """
-        Samples a batch of ChatCompletionRequest objects from the managed datasets.
+        Samples a batch of Conversation objects from the managed datasets.
         The samples are drawn proportionally based on dataset probabilities.
         If a dataset's iterator is exhausted, it is reloaded.
 
@@ -87,13 +86,13 @@ class TextDatasetsManager:
             batch_size: The desired number of samples in the batch.
 
         Returns:
-            A randomly shuffled list of ChatCompletionRequest objects forming the batch.
+            A randomly shuffled list of Conversation objects forming the batch.
         """
         if not self.loaded:
             raise NotLoadedError()
 
         counts = self._get_counts(batch_size)
-        batch: List[ChatCompletionRequest] = []
+        batch: List[Conversation] = []
         iters = self.iters
 
         for i, (it, c) in enumerate(zip(self.iters, counts)):

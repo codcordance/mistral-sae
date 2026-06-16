@@ -88,7 +88,9 @@ with the `MSAE_HF_SAE_REPO` env variable). _The default feature (184859) is the 
 
 ## Extending to other models and datasets
 
-Currently, the code only supports Mistral 3 models and the dataset listed above. While it should work as is on base 
+Out of the box the code supports two model families — **Mistral 3** (`model_family = "mistral"`, the default) and
+**MiniMax-M3** (`model_family = "minimax"`, see [below](#minimax-m3-and-large-multi-gpu-models)) — and the datasets
+listed above. While it should work as is on base 
 models, please note it is formatting data with an instruct template. 
 
 The code can easily be adapted to other models and datasets. 
@@ -102,6 +104,44 @@ call `super().__init__(path, split, prob)` to register the Hugging Face dataset 
 used by `TextDatasetsManager`. Loading, shuffling/reloading, and conversion to `ChatCompletionRequest` are already
 handled by the base class. For concrete patterns, see `DS_PDBooks`, `DS_Claire`, and `DS_Tulu` in
 [`text_datasets.py`](src/mistral_sae/data/text_datasets.py).
+
+### MiniMax-M3 and large multi-GPU models
+
+The `minimax` family targets very large models that ship their own (MoE / sparse-attention) modeling behind
+`trust_remote_code` and do not fit on a single GPU. Rather than physically slicing the layer stack (as the Mistral
+path does), it loads the stock `AutoModelForCausalLM`, **shards it across GPUs** with accelerate's `device_map`, and
+extracts the residual stream by **hooking the decoder layer feeding the SAE** — optionally **early-exiting** the
+forward pass right after it to skip the upper layers and the LM head. This is implemented in
+[`MiniMaxModelForSAE`](src/mistral_sae/lm/_minimax_model_for_sae.py) and selected by `build_model_for_sae()`.
+
+Setup:
+
+```bash
+uv sync --extra {cu126|cu128|cu130|cu131|rocm} --extra minimax
+MSAE_CONFIG_PATH=msae-config.minimax.example.toml mistralsae train
+```
+
+Key configuration knobs (see [`msae-config.minimax.example.toml`](msae-config.minimax.example.toml)):
+
+| Field (`[llm]`) | Purpose |
+|---|---|
+| `model_family = "minimax"` | use the hooked HF extraction path |
+| `trust_remote_code = true` | required for MiniMax's custom remote config |
+| `device_map = "auto"` | shard the ~428B MoE across all visible GPUs (≈854 GB BF16 fits on 8×B200) |
+| `max_memory = {...}` | per-device caps; set `"cpu" = "0GiB"` to forbid CPU/disk offload |
+| `early_exit = true` | stop the forward right after `sae_layer` (large FLOP saving) |
+| `sae_layer` | residual stream captured **after** this many decoder layers (1..`num_hidden_layers`) |
+| `attention_implementation` | tries `sdpa`/`flash_attention_2`; falls back to the model default if rejected |
+
+Notes:
+- **`torch.compile` is force-disabled** for this family (incompatible with `device_map` and custom MoE code).
+- The data layer is model-agnostic: conversations are tokenized through the model's own `chat_template`
+  ([`HFBatchTokenizer`](src/mistral_sae/lm/_hf_tokenizer.py)), so no `mistral-common` template is involved.
+- `device_map="auto"` uses **pipeline-style** sharding (layers split across GPUs). It maximizes the model size you
+  can host; for maximum *throughput* you may prefer tensor parallelism (e.g. serving the model separately) — out of
+  scope here, but the extraction interface is agnostic to how the model is placed.
+- The MiniMax-M3 modeling is **not** in its HF repo (only a remote `AutoConfig`); it must exist in your installed
+  `transformers` (architecture `MiniMaxM3SparseForCausalLM`). Upgrade/patch `transformers` if AutoModel resolution fails.
 
 ## Benchmark and test results
 

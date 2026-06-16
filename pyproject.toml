@@ -36,6 +36,11 @@ cu130 = ["torch", "flash-attn"]
 cu131 = ["torch", "flash-attn"]
 rocm = ["torch"] #install flash-attn manually.
 steering = ["fastapi[standard]>=0.128.5"]
+# Large-model (MiniMax-M3) activation extraction: accelerate powers device_map GPU sharding,
+# tiktoken backs the MiniMax BPE tokenizer (merges.txt). NB: the MiniMax-M3 modeling is NOT shipped in
+# the HF repo (only a remote AutoConfig) -- it must be present in your installed `transformers`
+# (architecture `MiniMaxM3SparseForCausalLM`); upgrade/patch transformers if AutoModel resolution fails.
+minimax = ["accelerate>=1.2.0", "tiktoken", "blobfile"]
 
 [project.scripts]
 mistralsae = "mistral_sae.main:main"

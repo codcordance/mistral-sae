@@ -11,6 +11,8 @@ with (epy.lazy_api_imports(globals())):
         Probability,
         Device,
         SupportedAttentionImplementation,
+        SupportedModelFamily,
+        Conversation,
         SupportedContextMode,
         SupportedCompileVariant,
         SupportedFloat32MatMulPrecision,
@@ -66,7 +68,8 @@ with (epy.lazy_api_imports(globals())):
         )
 
 __all__ = ['chunk_text', 'ImmutableAttributeError', 'NotLoadedError', 'Probability', 'Device',
-           'SupportedAttentionImplementation', 'SupportedContextMode', 'SupportedCompileVariant',
+           'SupportedAttentionImplementation', 'SupportedModelFamily', 'Conversation',
+           'SupportedContextMode', 'SupportedCompileVariant',
            'CompileSpec', 'SupportedFloat32MatMulPrecision', 'SupportedEncoderKernel',
            'SupportedEncoderType', 'SupportedEncoderImpl', 'SupportedDecoderImpl',
            'compile_kwargs', 'context_factory', 'is_cuda_device', 'apply_float32_matmul_precision',

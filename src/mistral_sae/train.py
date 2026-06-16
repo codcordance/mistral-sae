@@ -11,13 +11,13 @@ from typing_extensions import Any
 from mistral_sae.common import resolve_config_path
 from mistral_sae.config import CONFIG, load_toml
 from mistral_sae.data import ActivationDataset, DS_Claire, DS_PDBooks, DS_Tulu, TextDatasetsManager
-from mistral_sae.lm import SlicedMistralModel
+from mistral_sae.lm import build_model_for_sae
 from mistral_sae.sae import SAETrainer
 
 
 def run_training(*, reporter: Any | None = None) -> None:
     load_toml(resolve_config_path())
-    model = SlicedMistralModel(max_layer=CONFIG.llm.sae_layer)
+    model = build_model_for_sae()
     ds_pdbooks = DS_PDBooks()
     ds_claire = DS_Claire()
     ds_tulu = DS_Tulu()

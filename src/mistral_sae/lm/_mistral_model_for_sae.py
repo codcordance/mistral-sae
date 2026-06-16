@@ -5,10 +5,9 @@
 from __future__ import annotations
 
 import torch
-from mistral_common.protocol.instruct.request import ChatCompletionRequest
 from typing_extensions import List, Tuple, Type, cast
 
-from mistral_sae.common import (Device, ModelCompileAttentionImplementationError, NotLoadedError,
+from mistral_sae.common import (Conversation, Device, ModelCompileAttentionImplementationError, NotLoadedError,
                                 SupportedAttentionImplementation, SupportedCompileVariant, SupportedContextMode,
                                 SupportedFloat32MatMulPrecision, apply_float32_matmul_precision, compile_with_variant,
                                 context_factory, is_unsupported_attention_fullgraph_combo, logwarn, parse_dtype,
@@ -65,7 +64,7 @@ class MistralModelForSAE:
         self.fullgraph = CONFIG.compilation.llm_fullgraph if full_graph is None else full_graph
         self.max_layer = max_layer
 
-        self.tokenizer = MistralBatchTokenizer()
+        self.tokenizer = self._build_tokenizer()
         logger.info(
                 "Instantiated %s: model_cls=%s, model_id=%s, dtype=%s, device=%s, compile_variant=%s, compile=%s, "
                 "attn_implementation=%s, fullgraph=%s, context_mode=%s",
@@ -80,6 +79,16 @@ class MistralModelForSAE:
                 self.fullgraph,
                 self.context_mode,
                 )
+
+    # noinspection PyMethodMayBeStatic
+    def _build_tokenizer(self):
+        """
+        Factory hook for the batch tokenizer. Subclasses targeting other model families
+        (e.g. MiniMax via the HF tokenizer) override this to swap the tokenizer without
+        re-implementing __init__. The returned object must expose the
+        ``load`` / ``tokenize_batch_free`` / ``tokenize_batch_strict`` interface.
+        """
+        return MistralBatchTokenizer()
 
     # noinspection PyMethodMayBeStatic
     def _extra_from_pretrained_kwargs(self) -> dict:
@@ -177,7 +186,7 @@ class MistralModelForSAE:
     # noinspection PyPep8Naming
     def get_layer_activations_from_batch(
             self,
-            batch: List[ChatCompletionRequest],
+            batch: List[Conversation],
             ) -> torch.Tensor:
         if not self.loaded:
             raise NotLoadedError()
@@ -201,7 +210,7 @@ class MistralModelForSAE:
     @logwarn("Work in progress")
     def get_activations_and_ids(
             self,
-            batch: List[ChatCompletionRequest],
+            batch: List[Conversation],
             ) -> Tuple[torch.Tensor, torch.Tensor]:
         if not self.loaded:
             raise NotLoadedError()

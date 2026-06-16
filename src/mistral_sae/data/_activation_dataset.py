@@ -88,9 +88,9 @@ class ActivationDataset(IterableDataset):
 
         while True:
             while buffer is None or buffer.size(0) < k:
-                batch_requests = self.td_manager.sample_batch(batch_size)
+                batch_conversations = self.td_manager.sample_batch(batch_size)
 
-                acts_Nd = self.model.get_layer_activations_from_batch(batch_requests)  # forward llm (N_forward, d)
+                acts_Nd = self.model.get_layer_activations_from_batch(batch_conversations)  # forward llm (N_forward, d)
 
                 if acts_Nd.ndim != 2:  # should not happen - shape should be constant for compilation purposes
                     raise ValueError(f"Activations should be 2-dimensional, got shape {acts_Nd.shape}")

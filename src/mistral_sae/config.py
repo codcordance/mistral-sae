@@ -49,6 +49,7 @@ from mistral_sae.common import (
     SupportedEncoderType,
     SupportedEncoderImpl,
     SupportedDecoderImpl,
+    SupportedModelFamily,
     ENV_CONFIG_PATH,
     ENV_CONFIG_ENABLE_LOGGING,
     ENV_CONFIG_CREATE_IF_MISSING,
@@ -79,6 +80,32 @@ class TextDataConfig(_ConfigModel):
 
 class LanguageModelConfig(_ConfigModel):
     model_id: str = Field("mistralai/Mistral-Small-3.2-24B-Instruct-2506", description="model id on Hugging Face.")
+    model_family: SupportedModelFamily = Field(
+            "mistral",
+            description="LM/tokenizer stack to use ('mistral' = custom sliced Mistral 3 modeling; "
+                        "'minimax' = stock HF AutoModelForCausalLM with hooked residual-stream extraction).",
+            )
+    trust_remote_code: bool = Field(
+            False,
+            description="Pass trust_remote_code to HF from_pretrained (required for models shipping a custom "
+                        "config/modeling, e.g. MiniMax-M3).",
+            )
+    device_map: Optional[str] = Field(
+            None,
+            description="HF accelerate device_map for sharding a large model across GPUs (e.g. 'auto', 'balanced'). "
+                        "When set, the model is NOT moved with .to(device) and torch.compile is disabled. "
+                        "Use 'auto' to spread MiniMax-M3 across the 8xB200.",
+            )
+    max_memory: Optional[dict[str, str]] = Field(
+            None,
+            description="Optional per-device memory cap passed to accelerate alongside device_map "
+                        "(e.g. {\"0\": \"180GiB\", ..., \"cpu\": \"0GiB\"} to forbid CPU/disk offload).",
+            )
+    early_exit: bool = Field(
+            True,
+            description="For hooked extraction (minimax family): stop the forward pass right after the SAE layer "
+                        "instead of running the full stack. Saves compute on the layers above sae_layer.",
+            )
     dtype: str = Field("bfloat16", description="torch dtype for the model")
     device: Device = Field("cuda", description="Device, only \"cuda\" or \"cpu\" are supported.")
     non_blocking: bool = Field(True, description="Whether to use non-blocking transfers to device after tokenization.")
