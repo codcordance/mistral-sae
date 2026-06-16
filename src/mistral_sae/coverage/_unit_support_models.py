@@ -92,3 +92,51 @@ class FakeSlicedHFModel:
         self.last_call_kwargs = kwargs
         hidden = torch.ones(2, 2, 16)
         return (hidden,)
+
+
+class _FakeDecoderLayer(torch.nn.Module):
+    """A real nn.Module so forward hooks fire; each layer adds 1.0 to the residual stream."""
+
+    def __init__(self, idx: int, executed: list):
+        super().__init__()
+        self._idx = idx
+        self._executed = executed
+
+    def forward(self, hidden):
+        self._executed.append(self._idx)
+        # Return a tuple, like HF decoder layers; create a NEW tensor (no in-place) so a captured
+        # earlier-layer output is not mutated by later layers.
+        return (hidden + 1.0,)
+
+
+class FakeMiniMaxHFModel(torch.nn.Module):
+    """
+    Minimal stand-in for an HF causal LM with a `model.layers` decoder stack, used to exercise the
+    hooked / early-exiting extraction path without loading a real model.
+
+    Layer i adds 1.0 to a zero residual stream, so the output captured after `sae_layer` layers equals
+    `sae_layer`. `executed` records which layers actually ran (to assert early-exit skips upper layers).
+    """
+
+    def __init__(self, n_layers: int = 4, d: int = 16):
+        super().__init__()
+        self.config = SimpleNamespace(num_hidden_layers=n_layers)
+        self._d = d
+        self.executed: list[int] = []
+        self.forward_count = 0
+        self._embed = torch.nn.Embedding(32, d)
+        inner = torch.nn.Module()
+        inner.layers = torch.nn.ModuleList([_FakeDecoderLayer(i, self.executed) for i in range(n_layers)])
+        self.model = inner
+
+    def get_input_embeddings(self):
+        return self._embed
+
+    def forward(self, input_ids=None, attention_mask=None, **_kwargs):
+        self.forward_count += 1
+        self.executed.clear()
+        b, t = input_ids.shape
+        hidden = torch.zeros(b, t, self._d)
+        for layer in self.model.layers:
+            hidden = layer(hidden)[0]
+        return SimpleNamespace(last_hidden_state=hidden)
